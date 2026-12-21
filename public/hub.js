@@ -19,10 +19,13 @@ function createHub(opt){
   const send=(c,m)=>{if(c)try{c.send(m)}catch(e){}};
   const byId=id=>{for(const u of users.values())if(u.id===id)return u;return null};
 
+  const saved=()=>{if(opt.onChange)opt.onChange()};
   function makeRoom(host){
     let code=opt.codeGen?opt.codeGen():newCode();
     while(rooms.has(code))code=newCode();
-    const room={code,host:host.id,members:new Set([host.id]),seats:[host.id,null,null,null],started:false,game:null,touched:Date.now()};
+    return addRoom({code,host:host.id,members:new Set([host.id]),seats:[host.id,null,null,null],started:false,game:null,touched:Date.now()});
+  }
+  function addRoom(room){
     room.game=KoaCore.createGame({later:(f,ms)=>setTimeout(()=>{if(rooms.get(room.code)===room)f()},ms),onChange:()=>pushState(room)});
     rooms.set(room.code,room);
     return room;
@@ -32,10 +35,10 @@ function createHub(opt){
     return {t:'lobby',code:room.code,hostId:room.host,you:u.id,started:room.started,
       seats:room.seats.map(pub),members:[...room.members].map(pub).filter(Boolean)};
   }
-  function pushLobby(room){for(const id of room.members){const u=byId(id);if(u)send(u.conn,lobbyMsg(room,u))}}
+  function pushLobby(room){saved();for(const id of room.members){const u=byId(id);if(u)send(u.conn,lobbyMsg(room,u))}}
   function pushState(room){
     if(!room.started)return;
-    room.touched=Date.now();
+    room.touched=Date.now();saved();
     for(const id of room.members){
       const u=byId(id);if(!u||!u.conn)continue;
       const seat=room.seats.indexOf(id);
@@ -156,7 +159,18 @@ function createHub(opt){
   }
   // meja kosong dibersihkan
   function sweep(){const now=Date.now();for(const [c,r] of rooms)if(![...r.members].some(id=>byId(id)?.conn)&&now-r.touched>2*3600e3)rooms.delete(c)}
-  return {connect,sweep,rooms};
+  // simpan / lanjutkan semua meja (dipakai saat halaman pembuat meja dimuat ulang)
+  const dump=()=>({users:[...users].map(([t,u])=>[t,{id:u.id,name:u.name,code:u.code}]),
+    rooms:[...rooms.values()].map(r=>({code:r.code,host:r.host,members:[...r.members],seats:r.seats,started:r.started,S:r.started?r.game.S:null}))});
+  function restore(d){
+    for(const [t,u] of d.users)users.set(t,{...u,conn:null});
+    for(const r of d.rooms){
+      const room=addRoom({code:r.code,host:r.host,members:new Set(r.members),seats:r.seats,started:r.started,game:null,touched:Date.now()});
+      if(r.started){r.S.away=r.seats.map(id=>!!id);room.game.resume(r.S)}
+    }
+  }
+  const closeAll=()=>{for(const u of users.values())send(u.conn,{t:'closed'})};
+  return {connect,sweep,rooms,dump,restore,closeAll};
 }
 
 const KoaHub={createHub,newCode};

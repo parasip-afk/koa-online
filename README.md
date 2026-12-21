@@ -2,7 +2,7 @@
 
 Permainan kartu Koa (ceki) 2 lawan 2 di browser. Bisa main lawan 3 bot, atau online bersama teman lewat link undangan. Kursi yang kosong diisi bot.
 
-- Tidak perlu server berbayar: situsnya cuma halaman statis. Mode online berjalan **peer-to-peer** (WebRTC lewat [PeerJS](https://peerjs.com)).
+- Tidak perlu server berbayar: situsnya cuma halaman statis. Pemain tersambung langsung antar browser (WebRTC lewat [PeerJS](https://peerjs.com)), atau lewat perantara MQTT publik gratis dengan isi terenkripsi kalau jaringannya memblokir sambungan langsung.
 - Browser **pembuat meja** menjalankan mejanya. Tiap pemain lain hanya dikirimi kartunya sendiri.
 - Teman cukup membuka link undangan (misalnya dari WhatsApp), mengisi nama, lalu menekan **Gabung meja**. Tidak perlu akun.
 - Pemain yang memuat ulang halaman atau sempat putus sinyal bisa masuk lagi ke kursinya sendiri dengan kartu yang sama.
@@ -14,6 +14,8 @@ Permainan kartu Koa (ceki) 2 lawan 2 di browser. Bisa main lawan 3 bot, atau onl
 | `public/index.html` | Halaman permainan. |
 | `public/core.js` | Aturan permainan dan otak bot. |
 | `public/hub.js` | Pengatur meja online, berjalan di browser pembuat meja. |
+| `public/link.js` | Sambungan antar pemain: jalur langsung, jalur perantara terenkripsi, dan sambung ulang otomatis. |
+| `public/lib/` | Pustaka PeerJS dan MQTT.js (lisensi MIT). |
 | `public/cards/` | Gambar 30 jenis kartu ceki (pindaian domain publik dari Wikimedia Commons). |
 | `.github/workflows/pages.yml` | Memasang folder `public/` ke GitHub Pages secara otomatis. |
 | `server.js` | Server kecil untuk mencoba di komputer sendiri (`npm start`, lalu buka `http://localhost:3000`). |
@@ -37,10 +39,10 @@ Cara lain: unggah isi folder `public/` ke hosting statis apa saja, misalnya **Hu
 4. Tekan **Mulai permainan**. Tim pertama yang mendapat 3 poin menang.
 
 Yang perlu diingat:
-- **Pembuat meja harus tetap membuka halamannya** selama main (layar sebaiknya tetap menyala). Kalau halamannya ditutup atau dimuat ulang, mejanya berakhir.
+- **Pembuat meja harus tetap membuka halamannya** selama main (layar sebaiknya tetap menyala). Kalau dia pindah aplikasi, permainan berhenti sementara dan lanjut saat dia kembali. Kalau halamannya termuat ulang, mejanya dilanjutkan otomatis di browser yang sama.
 - Pemain lain yang terputus bisa masuk lagi lewat link yang sama. Pembuat meja juga bisa menekan **jadikan bot** di kursinya.
 - Pembuat meja secara teknis bisa mengintip kartu semua pemain lewat alat pengembang browser, karena mejanya berjalan di browsernya. Pemain lain tidak bisa.
-- Pemain dipertemukan lewat layanan perantara gratis PeerJS. Di sebagian jaringan seluler koneksi langsung bisa gagal; kalau begitu coba Wi-Fi.
+- Layanan perantara yang dipakai gratis dan milik pihak ketiga (PeerJS, EMQX, HiveMQ, Mosquitto). Cukup salah satunya yang hidup supaya bisa main.
 
 ## Aturan singkat
 

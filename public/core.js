@@ -57,7 +57,7 @@ function winGroups(h,dealt,x,bt){
 }
 
 function createGame(env={}){
-  let S=null,memo=new Map();
+  let S=null,memo=new Map(),botTok=0;
   const later=env.later||((f,ms)=>setTimeout(f,ms));
   const changed=()=>{S.seq=(S.seq||0)+1;env.onChange&&env.onChange(S)};
   const fx=(...s)=>{S.fx={n:(S.fx?.n||0)+1,s}};
@@ -156,10 +156,11 @@ function createGame(env={}){
     go();
   }
   function go(){
-    changed();
+    botTok++;changed();
     if(S.phase==='end'||S.ctrl[S.turn]!=='b')return;
-    const seq=S.seq;
-    later(()=>{if(S.seq===seq)botStep()},S.phase==='draw'?750:700);
+    // penanda sendiri: perubahan lain (misalnya pemain terputus) tidak boleh membatalkan langkah bot
+    const mine=++botTok;
+    later(()=>{if(botTok===mine)botStep()},S.phase==='draw'?750:700);
   }
   function botStep(){
     const p=S.turn;
@@ -231,6 +232,9 @@ function createGame(env={}){
   function setCtrl(p,ctrl,name){S.ctrl[p]=ctrl;if(name)S.names[p]=name;S.away[p]=false;go()}
   function setAway(p,v){if(S.away[p]!==v){S.away[p]=v;changed()}}
 
+  // lanjutkan permainan yang disimpan
+  function resume(s){S=s;go()}
+
   // keadaan meja yang boleh dilihat satu kursi: kartu tangan pemain lain disembunyikan,
   // cabutan pemain lain hanya terlihat oleh pemain yang sudah Koa. Setelah ronde selesai semua kartu dibuka.
   function viewFor(seat){
@@ -248,7 +252,7 @@ function createGame(env={}){
 
   return {
     get S(){return S},setS(s){S=s},
-    newMatch,newRound,applyAct,botStep,setCtrl,setAway,viewFor,
+    newMatch,newRound,applyAct,botStep,resume,setCtrl,setAway,viewFor,
     batu,kabek,whyBlocked,canDiscard,hiuTakeOK,canTakeNow,shape,
   };
 }
