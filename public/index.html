@@ -112,7 +112,9 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 <main><div class="table" id="app"></div></main>
 <div id="ovl"></div>
 
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="core.js"></script>
+<script src="hub.js"></script>
 <script>
 {
 const {frame,hiu,FK,code,counts,team,MAXTAKE}=KoaCore;
@@ -360,21 +362,77 @@ function overlay(){
 const cleanName=v=>String(v??'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/g,'').trim().slice(0,16);
 const myNick=()=>cleanName(L.drafts?.nick||'')||'Pemain';
 const seatLabel=i=>`Kursi ${i+1} · Tim ${i%2?'B':'A'}`;
-const W={ws:null,token:null,id:null,retry:0};
+// Sambungan peer-to-peer (WebRTC lewat PeerJS). Browser pembuat meja menjalankan "hub" (hub.js):
+// dia yang menyimpan meja dan mengirim ke tiap pemain hanya kartunya sendiri.
+const PEER_PREFIX='koa-meja-v1-';
+const PEER_OPTS=Object.assign({debug:0},window.__peerOpts||{}); // __peerOpts hanya untuk pengujian
+const W={conn:null,token:null,id:null,peer:null,hub:null,hosting:false,code:null,timer:null};
 try{W.token=localStorage.getItem('koa-token')}catch(e){}
-function wsSend(m){if(W.ws&&W.ws.readyState===1){W.ws.send(JSON.stringify(m));return true}return false}
-function wsConnect(){
-  if(!/^https?:$/.test(location.protocol)){L.roomState='none';return}
-  const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
-  W.ws=ws;L.roomState='wait';
-  ws.onopen=()=>{W.retry=0;L.roomState='ok';ws.send(JSON.stringify({t:'hello',token:W.token,name:myNick()}));if(L.view==='menu')overlay()};
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}onServer(m)};
-  ws.onclose=()=>{
-    if(W.ws!==ws)return;
-    L.roomState='none';
-    if(NET){L.note='Koneksi ke server terputus, mencoba menyambung lagi…';render()}else if(L.view==='menu')overlay();
-    setTimeout(wsConnect,Math.min(10000,1000*2**W.retry++));
+L.roomState=window.Peer&&window.KoaHub?'ok':'none';
+function wsSend(m){if(W.conn){W.conn.send(m);return true}L.note='Belum tersambung ke meja.';render();return false}
+const peerName=code=>PEER_PREFIX+code.slice(4);
+const peerErr=t=>({'peer-unavailable':'meja tidak ditemukan, atau pembuat meja sudah menutup halamannya','unavailable-id':'kode meja sedang dipakai','network':'tidak bisa menghubungi layanan perantara, periksa internetmu','server-error':'layanan perantara sedang bermasalah, coba lagi sebentar','browser-incompatible':'browser ini tidak mendukung koneksi langsung, coba Chrome atau Safari terbaru','webrtc':'koneksi langsung gagal, coba jaringan lain (misalnya Wi-Fi)'})[t]||('kesalahan '+t);
+function dropPeer(){clearTimeout(W.timer);try{W.peer&&W.peer.destroy()}catch(e){}W.peer=null;W.conn=null;W.hub=null;W.hosting=false;W.code=null;releaseWake()}
+let wake=null;
+function holdWake(){try{navigator.wakeLock?.request('screen').then(l=>{wake=l},()=>{})}catch(e){}}
+function releaseWake(){try{wake&&wake.release()}catch(e){}wake=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&W.hosting&&!wake)holdWake()});
+function failMenu(msg){dropPeer();NET=null;L.busy=false;L.menuMsg=msg;L.view='menu';overlay()}
+function hostTable(tries=0){
+  dropPeer();
+  const code=KoaHub.newCode();
+  const peer=new Peer(peerName(code),PEER_OPTS);W.peer=peer;
+  W.timer=setTimeout(()=>{if(!W.hub)failMenu('Meja tidak bisa dibuat: layanan perantara tidak menjawab. Periksa internetmu lalu coba lagi.')},20000);
+  peer.on('open',()=>{
+    clearTimeout(W.timer);
+    W.hosting=true;W.code=code;holdWake();
+    W.hub=KoaHub.createHub({KoaCore,codeGen:()=>code,maxRooms:1});
+    // pembuat meja sendiri tersambung ke hub tanpa jaringan
+    const h=W.hub.connect({send:m=>setTimeout(()=>onServer(JSON.parse(JSON.stringify(m))),0)});
+    W.conn={send:m=>setTimeout(()=>h.message(JSON.parse(JSON.stringify(m))),0)};
+    W.conn.send({t:'hello',token:W.token,name:myNick()});
+    W.conn.send({t:'create'});
+  });
+  peer.on('connection',c=>{
+    const h=W.hub&&W.hub.connect({send:m=>{if(c.open)c.send(m)},close:()=>c.close()});
+    if(!h)return c.close();
+    c.on('data',d=>h.message(d));
+    c.on('close',()=>h.close());c.on('error',()=>h.close());
+  });
+  peer.on('disconnected',()=>{if(W.peer===peer&&!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000)});
+  peer.on('error',e=>{
+    if(W.peer!==peer)return;
+    if(e.type==='unavailable-id'&&tries<3)return hostTable(tries+1);
+    if(!W.hub)failMenu('Meja tidak bisa dibuat: '+peerErr(e.type)+'.');
+  });
+}
+function joinTable(code){
+  dropPeer();
+  const peer=new Peer(PEER_OPTS);W.peer=peer;W.code=code;
+  const go=()=>{
+    const c=peer.connect(peerName(code),{reliable:true,serialization:'json'});
+    let opened=false;
+    W.timer=setTimeout(()=>{if(!opened&&W.peer===peer){if(NET){L.note='Belum bisa tersambung lagi ke pembuat meja, mencoba lagi…';render();setTimeout(()=>W.peer===peer&&go(),3000)}else failMenu('Tidak bisa tersambung ke meja '+code+'. Pastikan pembuat meja masih membuka halamannya. Kalau tetap gagal, coba jaringan lain (misalnya Wi-Fi).')}},20000);
+    c.on('open',()=>{
+      opened=true;clearTimeout(W.timer);
+      W.conn={send:m=>{if(c.open)c.send(m)}};
+      W.conn.send({t:'hello',token:W.token,name:myNick()});
+      W.conn.send({t:'join',code});
+    });
+    c.on('data',d=>onServer(d));
+    c.on('close',()=>{
+      if(W.peer!==peer)return;
+      W.conn=null;
+      if(NET){L.note='Koneksi ke pembuat meja terputus, mencoba menyambung lagi…';render();setTimeout(()=>{if(W.peer===peer&&!W.conn)go()},2500)}
+    });
   };
+  peer.on('open',go);
+  peer.on('disconnected',()=>{if(W.peer===peer&&!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000)});
+  peer.on('error',e=>{
+    if(W.peer!==peer)return;
+    if(!NET)return failMenu('Tidak bisa masuk ke meja: '+peerErr(e.type)+'.');
+    if(e.type==='peer-unavailable'){L.note='Pembuat meja sedang tidak tersambung. Menunggu dia kembali…';render();clearTimeout(W.timer);setTimeout(()=>{if(W.peer===peer&&!W.conn)go()},4000)}
+  });
 }
 function onServer(m){
   if(m.t==='welcome'){W.token=m.token;W.id=m.id;try{localStorage.setItem('koa-token',m.token)}catch(e){}L.note=null;if(NET)render();return}
@@ -402,19 +460,20 @@ function onServer(m){
   }
 }
 const net={
-  create(){if(!wsSend({t:'name',name:myNick()}))return;L.busy=true;wsSend({t:'create'});overlay()},
+  create(){if(L.roomState!=='ok')return;L.busy=true;L.menuMsg=null;overlay();hostTable()},
   join(raw){
     let c=String(raw||'').toLowerCase().trim().replace(/^#/,'');if(c&&!c.startsWith('koa-'))c='koa-'+c;
     if(!/^koa-[a-z0-9]{4}$/.test(c)){L.menuMsg='Kode meja tidak valid. Bentuknya seperti koa-7hq2.';return overlay()}
-    if(!wsSend({t:'name',name:myNick()}))return;L.busy=true;wsSend({t:'join',code:c});overlay();
+    if(L.roomState!=='ok')return;
+    L.busy=true;L.menuMsg=null;overlay();joinTable(c);
   },
-  leave(){wsSend({t:'leave'});NET=null;L.spec=false;ME=0;S=null;try{history.replaceState(null,'',location.pathname)}catch(e){}},
+  leave(){if(W.conn)W.conn.send({t:'leave'});const host=W.hosting;setTimeout(dropPeer,host?300:100);NET=null;L.spec=false;ME=0;S=null;try{history.replaceState(null,'',location.pathname)}catch(e){}},
 };
 const invite=()=>location.origin+location.pathname+'#'+NET.code;
 
 function menuHTML(){
   const st=L.roomState==='ok'&&!L.busy?'':'disabled';
-  const info=L.busy?'Menghubungkan ke meja…':L.roomState==='ok'?'Tersambung ke server. Buat meja lalu kirim link undangannya ke teman, atau masukkan kode meja dari teman.':L.roomState==='wait'?'Menyambung ke server…':'Belum tersambung ke server. Mode lawan bot tetap bisa dimainkan.';
+  const info=L.busy?'Menghubungkan ke meja…':L.roomState==='ok'?'Buat meja lalu kirim link undangannya ke teman, atau masukkan kode meja dari teman. Pembuat meja harus tetap membuka halaman ini selama main, karena mejanya berjalan di browsernya.':'Mode online tidak bisa dimuat (periksa internetmu lalu muat ulang halaman). Mode lawan bot tetap bisa dimainkan.';
   return `<h2>Main KOA</h2>
   <div class="row"><button class="btn" data-a="solo">${NET?'Keluar dan main lawan bot':'Main lawan 3 bot'}</button></div>
   <h3>Main online</h3>
@@ -538,7 +597,6 @@ addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 try{const n=localStorage.getItem('koa-nick');if(n)L.drafts={nick:n}}catch(e){}
 {const h=location.hash.slice(1).toLowerCase();if(/^koa-[a-z0-9]{4}$/.test(h)){(L.drafts??={}).joincode=h;L.menuMsg=null;L.invited=h}}
 K.newMatch();
-wsConnect();
 }
 </script>
 </body>

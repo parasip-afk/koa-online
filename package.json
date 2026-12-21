@@ -1,16 +1,12 @@
 {
   "name": "koa-online",
-  "version": "1.0.0",
-  "description": "Permainan kartu Koa (ceki) 2 lawan 2, online dengan teman atau lawan bot.",
-  "main": "server.js",
+  "version": "2.0.0",
+  "description": "Permainan kartu Koa (ceki) 2 lawan 2, online peer-to-peer dengan teman atau lawan bot.",
   "scripts": {
     "start": "node server.js"
   },
   "engines": {
     "node": ">=18"
-  },
-  "dependencies": {
-    "ws": "^8.18.0"
   },
   "license": "MIT"
 }

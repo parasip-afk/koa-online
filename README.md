@@ -2,62 +2,45 @@
 
 Permainan kartu Koa (ceki) 2 lawan 2 di browser. Bisa main lawan 3 bot, atau online bersama teman lewat link undangan. Kursi yang kosong diisi bot.
 
-- Server (Node.js + WebSocket) yang menjalankan permainan, jadi kartu tiap pemain benar-benar tersembunyi dari pemain lain.
-- Teman cukup membuka link undangan (misalnya dari WhatsApp), mengisi nama, lalu menekan **Gabung meja**. Tidak perlu akun apa pun.
-- Pemain yang memuat ulang halaman atau sempat putus sinyal kembali ke kursinya sendiri dengan kartu yang sama.
+- Tidak perlu server berbayar: situsnya cuma halaman statis. Mode online berjalan **peer-to-peer** (WebRTC lewat [PeerJS](https://peerjs.com)).
+- Browser **pembuat meja** menjalankan mejanya. Tiap pemain lain hanya dikirimi kartunya sendiri.
+- Teman cukup membuka link undangan (misalnya dari WhatsApp), mengisi nama, lalu menekan **Gabung meja**. Tidak perlu akun.
+- Pemain yang memuat ulang halaman atau sempat putus sinyal bisa masuk lagi ke kursinya sendiri dengan kartu yang sama.
 
 ## Isi folder
 
 | File | Gunanya |
 |---|---|
-| `server.js` | Server: menyajikan halaman dan menjalankan meja-meja online. |
-| `public/core.js` | Aturan permainan dan otak bot. Dipakai server dan browser. |
 | `public/index.html` | Halaman permainan. |
+| `public/core.js` | Aturan permainan dan otak bot. |
+| `public/hub.js` | Pengatur meja online, berjalan di browser pembuat meja. |
 | `public/cards/` | Gambar 30 jenis kartu ceki (pindaian domain publik dari Wikimedia Commons). |
-| `package.json` | Daftar kebutuhan (hanya paket `ws`). |
+| `.github/workflows/pages.yml` | Memasang folder `public/` ke GitHub Pages secara otomatis. |
+| `server.js` | Server kecil untuk mencoba di komputer sendiri (`npm start`, lalu buka `http://localhost:3000`). |
 
-## Mencoba di komputer sendiri
+## Memasang gratis di GitHub Pages
 
-Butuh [Node.js](https://nodejs.org) versi 18 atau lebih baru.
+1. Buka repository ini di GitHub, lalu **Settings → General → Danger Zone → Change visibility → Public**. GitHub Pages gratis hanya untuk repository publik.
+2. Buka **Settings → Pages**. Di bagian **Build and deployment → Source**, pilih **GitHub Actions**.
+3. Buka tab **Actions**, pilih **Pasang ke GitHub Pages**, lalu tekan **Run workflow** (atau **Re-run** pada percobaan yang gagal sebelum Pages dinyalakan).
+4. Tunggu sekitar 1 menit sampai tandanya hijau. Situsnya ada di `https://NAMA-AKUN.github.io/koa-online/`.
 
-```bash
-npm install
-npm start
-```
+Setelah itu setiap perubahan di branch `main` terpasang otomatis.
 
-Buka `http://localhost:3000`. Untuk mencoba main online sendirian, buka alamat itu di dua atau tiga jendela browser.
-
-## Memasang di internet (supaya teman bisa ikut)
-
-Server harus berjalan di layanan hosting yang mendukung **Node.js** dan **WebSocket**. Contohnya Render, Railway, Fly.io, atau VPS sendiri. Langkah di bawah memakai Render.
-
-**Cara tercepat (Render Blueprint):** repository ini sudah berisi `render.yaml`. Buka `https://render.com/deploy?repo=` diikuti alamat repository GitHub ini, masuk ke Render, lalu tekan **Deploy Blueprint**. Render membuat layanannya sendiri dan memberi alamat situs setelah selesai.
-
-**Cara manual:**
-
-1. Masukkan folder ini ke sebuah repository GitHub (tanpa folder `node_modules`).
-2. Daftar atau masuk ke [render.com](https://render.com), pilih **New → Web Service**, lalu hubungkan repository tadi.
-3. Isi pengaturannya:
-   - **Runtime:** Node
-   - **Build Command:** `npm install`
-   - **Start Command:** `npm start`
-4. Tekan **Create Web Service** dan tunggu sampai statusnya *Live*. Render memberi alamat seperti `https://koa-online.onrender.com`.
-5. Buka alamat itu, isi nama, tekan **Buat meja**, lalu tekan **Salin link undangan** dan kirim ke teman.
-
-Catatan untuk layanan gratis:
-- Paket gratis Render "tidur" kalau tidak dipakai sekitar 15 menit. Pembukaan pertama setelah tidur bisa makan waktu sekitar satu menit.
-- Meja disimpan di memori server. Kalau server tidur atau di-restart, meja yang sedang berjalan hilang dan harus dibuat ulang.
-
-Server membaca port dari variabel `PORT` (layanan hosting biasanya mengisinya sendiri). Alamat `/healthz` menjawab `ok` untuk pemeriksaan kesehatan.
+Cara lain: unggah isi folder `public/` ke hosting statis apa saja, misalnya **Hugging Face Space** dengan SDK **Static** (gratis).
 
 ## Cara main online
 
 1. Satu orang membuka situsnya, mengisi nama, lalu menekan **Buat meja**.
-2. Kirim **link undangan** (atau kode seperti `koa-7hq2`) ke teman.
-3. Tuan rumah memilih siapa duduk di kursi mana. Kursi 1 dan 3 satu tim, kursi 2 dan 4 satu tim. Kursi kosong diisi bot.
+2. Tekan **Salin link undangan** dan kirim ke teman (atau sebutkan kodenya, misalnya `koa-7hq2`).
+3. Pembuat meja memilih siapa duduk di kursi mana. Kursi 1 dan 3 satu tim, kursi 2 dan 4 satu tim. Kursi kosong diisi bot.
 4. Tekan **Mulai permainan**. Tim pertama yang mendapat 3 poin menang.
 
-Kalau ada pemain yang terputus, tuan rumah bisa menekan **jadikan bot** di kursinya supaya permainan tetap jalan.
+Yang perlu diingat:
+- **Pembuat meja harus tetap membuka halamannya** selama main (layar sebaiknya tetap menyala). Kalau halamannya ditutup atau dimuat ulang, mejanya berakhir.
+- Pemain lain yang terputus bisa masuk lagi lewat link yang sama. Pembuat meja juga bisa menekan **jadikan bot** di kursinya.
+- Pembuat meja secara teknis bisa mengintip kartu semua pemain lewat alat pengembang browser, karena mejanya berjalan di browsernya. Pemain lain tidak bisa.
+- Pemain dipertemukan lewat layanan perantara gratis PeerJS. Di sebagian jaringan seluler koneksi langsung bisa gagal; kalau begitu coba Wi-Fi.
 
 ## Aturan singkat
 
