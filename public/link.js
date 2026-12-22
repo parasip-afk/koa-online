@@ -8,8 +8,8 @@
 'use strict';
 const RELAYS=root.__relays||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const PEER_OPTS=()=>Object.assign({debug:0},root.__peerOpts||{});
-const peerId=code=>'koa-meja-v3-'+code.slice(4);
-const base=code=>'koa-ceki-v3/'+code;
+const peerId=code=>'koa-meja-v4-'+code.slice(4);
+const base=code=>'koa-ceki-v4/'+code;
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));

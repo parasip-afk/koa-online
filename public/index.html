@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KOA — Ceki</title>
-<meta name="claude:search" content="KOA adalah permainan kartu ceki (koa/kowah) Minang di browser: dua lawan dua, kamu berpasangan dengan pemain di depan melawan dua bot di kiri dan kanan. Pakai kartu ceki asli hitam-putih dengan nama seperti Hiu Babak, Bengkok, Jarum, Suduang, Babi, Kapik, Sisiak, Pacah dan Tali. Kumpulkan satu mata, dua kaki dan dua kartu koa, lalu tunggu kartu cabutan; tim pertama yang dapat 3 poin menang. Bisa main lawan bot atau online dengan teman lewat kode meja. Ada efek suara kertas dan ketok meja. Mirip rummy atau mahjong versi kartu tradisional Indonesia.">
+<meta name="claude:search" content="KOA adalah permainan kartu ceki (koa/kowah) Minang di browser: dua lawan dua, kamu berpasangan dengan pemain di depan melawan dua bot di kiri dan kanan. Pakai kartu ceki asli hitam-putih dengan nama seperti Hiu Babak, Bengkok, Jarum, Suduang, Babi, Kapik, Sisiak, Pacah dan Tali. Kumpulkan satu mata, dua kaki dan dua kartu koa, lalu tunggu kartu cabutan; pemain pertama yang menang 3 ronde membawa timnya menang. Bisa main lawan bot atau online dengan teman lewat kode meja. Ada efek suara kertas dan ketok meja. Mirip rummy atau mahjong versi kartu tradisional Indonesia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -113,7 +113,7 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 <body>
 <header>
   <h1>KOA</h1>
-  <p>Koa 2 lawan 2 · main lawan bot atau online bersama teman lewat link undangan. Tim pertama yang dapat 3 poin menang.</p>
+  <p>Koa 2 lawan 2 · main lawan bot atau online bersama teman lewat link undangan. Pemain pertama yang menang 3 ronde membawa timnya menang.</p>
   <span class="score" id="score"></span>
   <button class="btn ghost" data-a="menu" id="mode">Mode</button>
   <button class="btn ghost" data-a="mute" id="mute">Suara: nyala</button>
@@ -124,9 +124,9 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/mqtt.min.js"></script>
-<script src="core.js?v=3"></script>
-<script src="hub.js?v=3"></script>
-<script src="link.js?v=3"></script>
+<script src="core.js?v=4"></script>
+<script src="hub.js?v=4"></script>
+<script src="link.js?v=4"></script>
 <script>
 {
 const {frame,hiu,FK,code,counts,team,MAXTAKE}=KoaCore;
@@ -163,7 +163,7 @@ const K=KoaCore.createGame({
   later:(f,ms)=>{const t=tok;setTimeout(()=>{if(t===tok)f()},ms*(window.__speed??1))},
   onChange:s=>{if(!NET){S=s;render()}}
 });
-const batu=p=>K.batu(p),whyBlocked=(p,k)=>K.whyBlocked(p,k),canDiscard=(p,k)=>K.canDiscard(p,k);
+const batu=p=>K.batu(p),kabek=p=>K.kabek(p),whyBlocked=(p,k)=>K.whyBlocked(p,k),canDiscard=(p,k)=>K.canDiscard(p,k);
 const hiuTakeOK=p=>K.hiuTakeOK(p),canTakeNow=p=>K.canTakeNow(p),shape=p=>K.shape(p);
 const BOTN=['Pak Datuk','Bang Jun','Uni Sari','Mak Itam'];
 let ME=0;          // kursi pemain di layar ini
@@ -238,6 +238,7 @@ function msgText(){
   if(e.t==='disc'){
     let m=`${nm(e.p)} membuang ${cname(e.k)}.`;
     if(e.koa)m+=e.p===ME&&!L.spec?' Kamu Koa! Sekarang kamu bisa melihat cabutan pemain lain.':` ${nm(e.p)} Koa!`;
+    for(const r of e.rel||[])m+=r.t==='one'?` Kabek ${cname(r.k)} milik ${own(r.l)} lepas.`:r.t==='all'?` Semua kabek ${own(r.l)} lepas.`:` Kabek ${own(r.l)} lepas karena Koa.`;
     return m;
   }
   if(e.t==='win')return `${nm(e.q)} menang!`;
@@ -267,14 +268,14 @@ function render(){
   if(S.fx&&S.fx.n!==L.fx){if(L.fx!==0||NET)S.fx.s.forEach(s=>PLAY[s]&&PLAY[s]());L.fx=S.fx.n}
   const T=team(ME),my=!L.spec&&S.turn===ME&&S.phase!=='end';
   const canDraw=my&&S.phase==='draw',canTake=canDraw&&canTakeNow(ME);
-  $('score').textContent=`Tim Kamu ${S.scores[T]} – ${S.scores[1-T]} Tim Lawan · sampai 3`;
+  {const W=p=>`${p===ME&&!L.spec?'Kamu':S.names[p]} ${S.pwins[p]}`;$('score').textContent=`${W(ME)} · ${W((ME+2)%4)}  lawan  ${W((ME+1)%4)} · ${W((ME+3)%4)}`}
   $('mute').textContent=L.muted?'Suara: mati':'Suara: nyala';
   $('mode').textContent=NET?'Meja '+NET.code:'Mode';
   // kartu geser: kartu buangan yang diambil pemain, terlihat semua orang
   const tk=p=>S.taken?.[p]?.length?`<div class="taken"><span>Kartu geser</span><div>${S.taken[p].map(k=>`<figure>${mini(k)}<figcaption>${cname(k)}</figcaption></figure>`).join('')}</div></div>`:'';
   const badges=p=>`${S.wait[p].length?`<span class="koab">${S.wait[p].length>1?'KOA MELAWANG':'KOA'}</span>`:''}${batu(p)?'<span class="koab batu">BATU</span>':''}`;
   const pl=p=>`<section class="pl ${S.turn===p&&S.phase!=='end'?'on':''}" style="grid-area:p${rel(p)}" aria-label="${nm(p)}">
-    <div class="who">${AV[p]}<div><b>${nm(p)}${badges(p)}</b><span class="tagr ${rel(p)===2?'mate':''}">${SEAT[rel(p)]}${NET&&S.ctrl[p]==='b'?' · bot':''}</span>${S.away?.[p]?`<span class="tagr away">terputus${NET&&(NET.host||!NET.hostOnline)&&!L.spec?` <button class="mini-btn" data-a="tobot" data-p="${p}">jadikan bot</button>`:''}</span>`:''}<small>menang ${S.pwins[p]} ronde · ${S.hands[p].length} kartu · geser ${S.takes[p]}/${MAXTAKE}</small></div></div>
+    <div class="who">${AV[p]}<div><b>${nm(p)}${badges(p)}</b><span class="tagr ${rel(p)===2?'mate':''}">${SEAT[rel(p)]}${NET&&S.ctrl[p]==='b'?' · bot':''}</span>${S.away?.[p]?`<span class="tagr away">terputus${NET&&(NET.host||!NET.hostOnline)&&!L.spec?` <button class="mini-btn" data-a="tobot" data-p="${p}">jadikan bot</button>`:''}</span>`:''}<small>menang ${S.pwins[p]} ronde · ${S.hands[p].length} kartu · geser ${S.takes[p]}/${MAXTAKE}${S.kabek[p].length?` · takabek ${S.kabek[p].length}`:''}</small></div></div>
     ${tk(p)}<div class="pile" title="Buangan ${nm(p)}">${[...S.disc[p]].reverse().map(mini).join('')}</div></section>`;
 
   // garis di bawah kartu: emas = mata, krem = kaki, hijau = kartu koa
@@ -285,7 +286,7 @@ function render(){
   const hand=L.spec?'<p class="hint">Kamu menonton meja ini.</p>':LH.map((k,i)=>{
     let cl='card';
     if(used[i])cl+=' in'+used[i];
-    if(S.noDisc&&S.noDisc.p===ME&&S.noDisc.k===k)cl+=' kab';
+    if(kabek(ME).includes(k)||(S.noDisc&&S.noDisc.p===ME&&S.noDisc.k===k))cl+=' kab';
     if(L.sel===i)cl+=' sel';
     if(my&&S.phase==='discard'&&i===LH.length-1&&k===S.drawn)cl+=' new';
     return `<button class="${cl}" data-a="card" data-i="${i}" title="${cname(k)}" aria-label="${cname(k)}, posisi ${i+1}">${FACE[k]}</button>`;
@@ -300,7 +301,7 @@ function render(){
     else if(S.last&&S.takes[ME]>=MAXTAKE)hint+=' Jatah ambil buanganmu ronde ini sudah habis.';
   }else if(my&&S.phase==='discard'){
     const blk=L.sel!=null&&whyBlocked(ME,LH[L.sel]);
-    acts=`<button class="btn" data-a="buang" ${L.sel==null||blk?'disabled':''}>${blk?'Baru diambil, buang di giliran berikutnya':'Buang'+(L.sel!=null?' '+cname(LH[L.sel]):'')}</button>`;
+    acts=`<button class="btn" data-a="buang" ${L.sel==null||blk?'disabled':''}>${blk==='baru'?'Baru diambil, buang di giliran berikutnya':blk?'Takabek, tidak bisa dibuang':'Buang'+(L.sel!=null?' '+cname(LH[L.sel]):'')}</button>`;
     hint='Buang satu kartu: geser kartunya ke atas lalu lepas, atau ketuk dua kali.';
   }else if(S.phase==='end')hint='Ronde selesai.';
   else hint=`Menunggu ${nm(S.turn)}…`;
@@ -319,6 +320,7 @@ function render(){
     ${tk(ME)}<div class="pile" title="Buanganmu">${[...S.disc[ME]].reverse().map(mini).join('')}</div>
     <div class="hand">${hand}</div>
     ${!L.spec&&S.wait[ME].length?`<div class="waitbox">${S.wait[ME].length>1?'Kamu Koa melawang':'Kamu Koa'}. Menunggu cabutan: ${S.wait[ME].map(k=>mini(k)+' '+cname(k)).join(' · ')}</div>`:''}
+    ${!L.spec&&kabek(ME).length?`<div class="waitbox"><b>Kamu takabek:</b> ${kabek(ME).map(k=>mini(k)+' '+cname(k)).join(' · ')}<span>tidak boleh dibuang, karena sudah digeser ${nm((ME+1)%4)}.</span></div>`:''}
     <div class="acts">${acts}</div>
     <p class="hint">${hint}</p>
   </section>`;
@@ -339,10 +341,11 @@ const RULES=`<h2>Aturan KOA</h2>
 <li><b>Buangan Hiu</b> hanya boleh diambil kalau langsung dijadikan mata, yaitu kamu sudah memegang 2 kartu Hiu yang sama persis dengan kartu itu. Pemain batu tidak boleh mengambil buangan Hiu.</li>
 <li><b>Kartu buangan yang diambil</b> tidak boleh langsung dibuang lagi di giliran yang sama. Kartu itu baru boleh dibuang setelah cabutan berikutnya.</li>
 <li><b>Kartu geser:</b> kartu buangan yang diambil seorang pemain ditampilkan di panelnya, jadi semua orang tahu. Tiap pemain paling banyak mengambil 5 kartu buangan per ronde.</li>
+<li><b>Takabek:</b> kalau buanganmu digeser (diambil) pemain di kananmu, kamu takabek: kartu dengan bingkai dan isi yang sama tidak boleh kamu buang lagi. Lepasnya kalau pemain kanan itu membuang kartu geserannya, dia Koa, atau buangan itu langsung membuatmu Koa. Kartu Hiu yang digeser tidak membuat takabek.</li>
 <li><b>Giliran pertama:</b> pemenang ronde mendapat giliran cabut terakhir di ronde berikutnya. Yang jalan duluan adalah pemain di kanannya.</li>
-<li><b>Menang:</b> pemain Koa menang begitu ada kartu cabutan (cabutan sendiri atau cabutan tiga pemain lain) yang sama persis dengan dua kartu koa-nya. Kartu buangan tidak bisa dipakai untuk menang. Kalau kamu atau pasanganmu menang, timmu dapat 1 poin.</li>
-<li><b>Permainan:</b> tim pertama yang mengumpulkan 3 poin memenangkan permainan.</li>
-<li><b>Batu:</b> pemain yang sudah memenangkan 2 ronde sendiri jadi batu (pasangannya tidak ikut batu). Pemain batu tidak boleh memakai kartu Hiu sebagai mata. Kartu Hiu memang tidak pernah boleh jadi kartu koa.</li>
+<li><b>Menang:</b> pemain Koa menang begitu ada kartu cabutan (cabutan sendiri atau cabutan tiga pemain lain) yang sama persis dengan dua kartu koa-nya. Kartu buangan tidak bisa dipakai untuk menang. Setiap kemenangan ronde dicatat untuk pemain yang menang itu.</li>
+<li><b>Menang permainan:</b> begitu seorang pemain menang 3 ronde, timnya memenangkan permainan. Kemenangan dua pemain setim tidak dijumlahkan. Contoh: kamu 2 dan pasanganmu 2, lawan kanan 2 dan lawan kiri 0. Kalau lawan kanan menang ronde berikutnya, timnya yang menang.</li>
+<li><b>Batu:</b> pemain yang sudah menang 2 ronde jadi batu (pasangannya tidak ikut) dan tidak boleh main Hiu: tidak boleh menjadikan Hiu mata dan tidak boleh menggeser Hiu. Kartu Hiu memang tidak pernah boleh jadi kaki atau kartu koa.</li>
 </ul>
 <p>Garis di bawah kartumu: emas = mata, krem = kaki, hijau = kartu koa.</p>
 <h3>Nama kartu</h3>
@@ -361,10 +364,11 @@ function overlay(){
     if(r.q==null)h=`<h2>Seri</h2><p>Kartu cabutan habis dan tidak ada yang menang. Skor tidak berubah.</p>`;
     else{
       const mine=team(r.q)===T;
-      h=`<h2>${r.match?(mine?'Tim Kamu menang permainan!':'Tim Lawan menang permainan'):(mine?'Tim Kamu dapat 1 poin!':'Tim Lawan dapat 1 poin')}</h2>
+      h=`<h2>${r.match?(mine?'Tim Kamu menang permainan!':'Tim Lawan menang permainan'):`${nm(r.q)} menang ronde ini${mine?'!':''}`}</h2>
       <p><b>${nm(r.q)}</b> menang dengan ${r.p===r.q?'cabutannya sendiri':'cabutan '+nm(r.p)}: <b>${cname(r.x)}</b>.</p>
       ${groupRow(r.g,['Mata','Kaki','Kaki','Kartu koa + cabutan'])}
-      <p>Skor: Tim Kamu ${S.scores[T]} – ${S.scores[1-T]} Tim Lawan${r.match?'. Tim pertama yang dapat 3 poin memenangkan permainan.':S.pwins[r.q]===2?`. ${nm(r.q)} sudah menang 2 ronde dan sekarang <b>batu</b>.`:''}</p>`;
+      <p>${r.match?`${nm(r.q)} sudah menang 3 ronde, jadi ${mine?'timmu':'tim lawan'} memenangkan permainan.`:S.pwins[r.q]===2?`${nm(r.q)} sudah menang 2 ronde dan sekarang <b>batu</b>: tidak boleh main Hiu. Satu kemenangan lagi, timnya menang permainan.`:''}</p>
+      <table class="res"><tbody>${[ME,(ME+2)%4,(ME+1)%4,(ME+3)%4].map(i=>`<tr><td>${nm(i)}${batu(i)&&!r.match?' <b>(batu)</b>':''}</td><td>${rel(i)%2?'Tim lawan':'Tim kamu'}</td><td>menang ${S.pwins[i]} dari 3</td></tr>`).join('')}</tbody></table>`;
     }
     h+=[0,1,2,3].filter(i=>i!==r.q).map(i=>`<div class="oh">Tangan ${nm(i)}${S.wait[i].length?' (Koa)':''}</div>${groupRow([...S.hands[i]].sort((a,b)=>RANK(a)-RANK(b)).map(k=>[k]))}`).join('');
     h+=`<p>Kartu tangan, buangan dan cabutan ronde ini akan diacak lalu ditaruh di bawah sisa cabutan (${deckLen()} kartu).</p>`;
@@ -526,7 +530,7 @@ function lobbyHTML(){
 }
 
 /* ---------- input ---------- */
-const baruMsg=k=>`${cname(k)} baru kamu ambil dari buangan, buang di giliran berikutnya.`;
+const baruMsg=k=>whyBlocked(ME,k)==='kabek'?`${cname(k)} takabek: sudah digeser ${nm((ME+1)%4)}, jadi belum boleh kamu buang.`:`${cname(k)} baru kamu ambil dari buangan, buang di giliran berikutnya.`;
 function act(a,k){
   if(L.spec)return;
   L.note=null;

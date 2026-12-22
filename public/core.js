@@ -12,6 +12,7 @@ const frame=k=>k<27?k%9+1:1, hiu=k=>frame(k)===1;
 const FK=f=>f===1?[0,9,18,27,28,29]:[f-1,f+8,f+17];
 const code=k=>k<27?'ktm'[k/9|0]+(k%9+1):'ktm'[k-27]+'0';
 const MAXTAKE=5;
+const WINS=3; // ronde yang harus dimenangkan seorang pemain
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const counts=h=>{const c=Array(30).fill(0);h.forEach(k=>{if(k>=0)c[k]++});return c};
 const can=(c,a)=>{const n={};for(const j of a){n[j]=(n[j]||0)+1;if(c[j]<n[j])return false}return true};
@@ -64,10 +65,22 @@ function createGame(env={}){
 
   /* ---------- aturan yang bergantung pada keadaan meja ---------- */
   const batu=p=>(S.pwins?.[p]||0)>=2;           // menang 2 ronde sendiri
-  // kartu buangan yang baru diambil tidak boleh dibuang lagi di giliran yang sama
+  // kabek: kartu yang buangannya diambil (digeser) pemain kanan tidak boleh dibuang lagi oleh pembuangnya.
+  // alasan sebuah jenis kartu tidak boleh dibuang sekarang:
+  // 'baru' = kartu buangan yang baru diambil giliran ini; 'kabek' = terkabek, kecuali membuangnya langsung membuat Koa
+  const kabek=p=>S.kabek[p];
   function whyBlocked(p,k){
-    const r=x=>!!(S.noDisc&&S.noDisc.p===p&&S.noDisc.k===x);
-    return r(k)&&!S.hands[p].every(r)?'baru':null;
+    const h=S.hands[p];
+    const r=x=>{
+      if(S.noDisc&&S.noDisc.p===p&&S.noDisc.k===x)return 'baru';
+      if(kabek(p).includes(x)){
+        const h2=h.slice();h2.splice(h2.indexOf(x),1);
+        if(!waitsOf(h2,dealtMinus(S.dealt[p],x),batu(p)).length)return 'kabek';
+      }
+      return null;
+    };
+    const why=r(k);
+    return why&&!h.every(x=>r(x))?why:null;
   }
   const canDiscard=(p,k)=>!whyBlocked(p,k);
   // buangan Hiu hanya boleh diambil kalau langsung jadi mata; pemain batu tidak boleh mengambilnya
@@ -93,10 +106,12 @@ function createGame(env={}){
     memo.set(key,b);return b;
   }
   const seenCount=x=>S.disc.reduce((s,d)=>s+d.filter(k=>k===x).length,0);
+  const noHiu=c=>{for(const k of FK(1))c[k]=0};
   function score(p,h,dealt){
     const w=waitsOf(h,dealt,batu(p));
     if(w.length)return 1000+w.reduce((s,x)=>s+Math.max(0,6-seenCount(x)-counts(h)[x])*10,0);
-    return ev(counts(h)).v;
+    const c=counts(h);if(batu(p))noHiu(c);
+    return ev(c).v;
   }
   function bestDiscard(p,h){
     const c=counts(h),dealt=S.dealt[p];let bk=h[0],bv=-1e9;
@@ -119,7 +134,9 @@ function createGame(env={}){
       const c=counts(h);c[w[0]]-=2;const r=nine(c,acqOf(h,S.dealt[p]),batu(p));
       if(r)return [{t:'m',k:r[0]},{t:'k',k:r[1]},{t:'k',k:r[2]},{t:'p',k:[w[0],w[0]]}];
     }
-    return ev(counts(h)).g.filter(g=>g.t!=='q').map(g=>({t:g.t==='p'?'x':g.t,k:g.k}));
+    const c=counts(h);
+    if(batu(p))noHiu(c);else if(S.dealt[p]){const a=acqOf(h,S.dealt[p]);for(const k of FK(1))if(!a[k])c[k]=0} // mata Hiu dari bagian awal belum sah
+    return ev(c).g.filter(g=>g.t!=='q').map(g=>({t:g.t==='p'?'x':g.t,k:g.k}));
   }
 
   /* ---------- jalannya permainan ---------- */
@@ -138,7 +155,7 @@ function createGame(env={}){
     }
     const deck=S.deck,hands=[[],[],[],[]];
     for(let i=0;i<11;i++)for(let p=0;p<4;p++)hands[(S.starter+p)%4].push(deck.pop());
-    Object.assign(S,{hands,dealt:hands.map(counts),taken:[[],[],[],[]],takes:[0,0,0,0],noDisc:null,disc:[[],[],[],[]],last:null,turn:S.starter,phase:'draw',drawn:null,pub:null,result:null});
+    Object.assign(S,{hands,dealt:hands.map(counts),taken:[[],[],[],[]],kabek:[[],[],[],[]],takes:[0,0,0,0],noDisc:null,disc:[[],[],[],[]],last:null,turn:S.starter,phase:'draw',drawn:null,pub:null,result:null});
     S.wait=hands.map((h,p)=>waitsOf(h,S.dealt[p],batu(p)));
     S.round++;
     S.ev={t:'start',p:S.turn};fx('shuffle');
@@ -172,6 +189,8 @@ function createGame(env={}){
       const from=S.last.p;
       x=S.last.card;S.disc[from].pop();S.takes[p]++;
       S.taken[p].push(x); // kartu geser: diketahui semua pemain
+      // pembuang terkabek pada jenis kartu ini, kecuali kartunya Hiu atau pengambilnya sudah Koa
+      if(!hiu(x)&&!S.wait[p].length&&!S.kabek[from].includes(x))S.kabek[from].push(x);
       S.noDisc={p,k:x};
       S.ev={t:'take',p,x,from};S.pub=null;
     }else{
@@ -192,20 +211,27 @@ function createGame(env={}){
     const h=S.hands[p];h.splice(h.indexOf(k),1);
     S.dealt[p]=dealtMinus(S.dealt[p],k);
     S.disc[p].push(k);S.last={p,card:k};S.drawn=null;S.noDisc=null;
-    const e={t:'disc',p,k,koa:false};fx('drop');
+    const e={t:'disc',p,k,koa:false,rel:[]};fx('drop');
     // kartu geser yang dibuang lagi tidak ditampilkan lagi
     const ti=S.taken[p].indexOf(k);if(ti>=0)S.taken[p].splice(ti,1);
+    // pemain kanan membuang kartu geserannya (atau jenis yang sama): kabek jenis itu lepas
+    const l=(p+3)%4;
+    if(S.kabek[l].includes(k)){S.kabek[l]=S.kabek[l].filter(x=>x!==k);e.rel.push({t:'one',l,k})}
     const was=S.wait[p].length;S.wait[p]=waitsOf(h,S.dealt[p],batu(p));
     if(S.wait[p].length&&!was){
       e.koa=true;fx('drop','knock3');
+      // Koa melepas kabek pemain di kirinya, dan kabek pemain ini sendiri
+      if(S.kabek[l].length){S.kabek[l]=[];e.rel.push({t:'all',l})}
+      if(S.kabek[p].length){S.kabek[p]=[];e.rel.push({t:'self',l:p})}
     }
     S.ev=e;
     if(!S.deck.length)return drawGame();
     S.turn=(p+1)%4;S.phase='draw';go();
   }
   function win(q,p,x,g){
+    // kemenangan dihitung per pemain: begitu seorang pemain menang 3 ronde, timnya memenangkan permainan
     S.scores[team(q)]++;S.pwins[q]++;
-    S.result={q,p,x,g,match:S.scores[team(q)]>=3};S.phase='end';
+    S.result={q,p,x,g,match:S.pwins[q]>=WINS};S.phase='end';
     S.starter=(q+1)%4; // pemenang ronde mendapat giliran terakhir di ronde berikutnya
    
     S.ev={t:'win',q};fx('paper','knock2');go();
@@ -219,7 +245,7 @@ function createGame(env={}){
   function setAway(p,v){if(S.away[p]!==v){S.away[p]=v;changed()}}
 
   // lanjutkan permainan yang disimpan
-  function resume(s){S=s;S.taken=S.taken||[[],[],[],[]];go()}
+  function resume(s){S=s;S.taken=S.taken||[[],[],[],[]];S.kabek=S.kabek||[[],[],[],[]];go()}
 
   // keadaan meja yang boleh dilihat satu kursi: kartu tangan pemain lain disembunyikan,
   // cabutan pemain lain hanya terlihat oleh pemain yang sudah Koa. Setelah ronde selesai semua kartu dibuka.
@@ -239,7 +265,7 @@ function createGame(env={}){
   return {
     get S(){return S},setS(s){S=s},
     newMatch,newRound,applyAct,botStep,resume,setCtrl,setAway,viewFor,
-    batu,whyBlocked,canDiscard,hiuTakeOK,canTakeNow,shape,
+    batu,kabek,whyBlocked,canDiscard,hiuTakeOK,canTakeNow,shape,
   };
 }
 
