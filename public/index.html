@@ -106,7 +106,7 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 .oh+.hand .card{width:clamp(18px,5vw,30px)}
 .gl{font-size:12px;font-weight:600;color:#6e1626;margin:0 0 2px}
 @media(min-width:760px){.pile{max-height:140px}}
-@media(max-width:600px){header h1{font-size:34px}header{padding:6px 10px;gap:6px}header p{display:none}header h1{flex:1}.score{order:-1;flex:1 1 100%;text-align:center;font-size:14px;padding:4px 10px}header .btn{min-height:44px;padding:0 12px;font-size:14px}.mid{padding:6px 0;gap:8px 24px}.pl{padding:6px}.pl .who{flex-direction:column;align-items:flex-start;gap:4px}.pl .av{width:30px;height:30px}.who b{font-size:14px}.hand{gap:5px}.me{padding:8px}.stack .card,.slot{width:calc(var(--cw)*1.25)}}
+@media(max-width:600px){header h1{font-size:34px}header{padding:6px 10px;gap:6px}header p{display:none}header h1{flex:1 0 auto}.score{order:-1;flex:1 1 100%;text-align:center;font-size:14px;padding:4px 10px}header .btn{min-height:44px;padding:0 9px;font-size:13px}.mid{padding:6px 0;gap:8px 24px}.pl{padding:6px}.pl .who{flex-direction:column;align-items:flex-start;gap:4px}.pl .av{width:30px;height:30px}.who b{font-size:14px}.hand{gap:5px}.me{padding:8px}.stack .card,.slot{width:calc(var(--cw)*1.25)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -116,7 +116,7 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
   <p>Koa 2 lawan 2 · main lawan bot atau online bersama teman lewat link undangan. Pemain pertama yang menang 3 ronde membawa timnya menang.</p>
   <span class="score" id="score"></span>
   <button class="btn ghost" data-a="menu" id="mode">Mode</button>
-  <button class="btn ghost" data-a="mute" id="mute">Suara: nyala</button>
+  <button class="btn ghost" data-a="mute" id="mute">Suara</button>
   <button class="btn ghost" data-a="rules">Aturan</button>
 </header>
 <main><div class="table" id="app"></div></main>
@@ -269,8 +269,8 @@ function render(){
   const T=team(ME),my=!L.spec&&S.turn===ME&&S.phase!=='end';
   const canDraw=my&&S.phase==='draw',canTake=canDraw&&canTakeNow(ME);
   {const W=p=>`${p===ME&&!L.spec?'Kamu':S.names[p]} ${S.pwins[p]}`;$('score').textContent=`${W(ME)} · ${W((ME+2)%4)}  lawan  ${W((ME+1)%4)} · ${W((ME+3)%4)}`}
-  $('mute').textContent=L.muted?'Suara: mati':'Suara: nyala';
-  $('mode').textContent=NET?'Meja '+NET.code:'Mode';
+  $('mute').textContent=L.muted?'Suara mati':'Suara';
+  $('mode').textContent=NET?NET.code:'Mode';
   // kartu geser: kartu buangan yang diambil pemain, terlihat semua orang
   const tk=p=>S.taken?.[p]?.length?`<div class="taken"><span>Kartu geser</span><div>${S.taken[p].map(k=>`<figure>${mini(k)}<figcaption>${cname(k)}</figcaption></figure>`).join('')}</div></div>`:'';
   const badges=p=>`${S.wait[p].length?`<span class="koab">${S.wait[p].length>1?'KOA MELAWANG':'KOA'}</span>`:''}${batu(p)?'<span class="koab batu">BATU</span>':''}`;
