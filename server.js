@@ -5,7 +5,7 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const PORT=process.env.PORT||3000;
 const PUB=path.join(__dirname,'public');
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.webp':'image/webp','.png':'image/png','.ico':'image/x-icon','.json':'application/json'};
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.webp':'image/webp','.mp3':'audio/mpeg','.png':'image/png','.ico':'image/x-icon','.json':'application/json'};
 http.createServer((req,res)=>{
   let p=decodeURIComponent((req.url||'/').split('?')[0]);
   if(p==='/')p='/index.html';

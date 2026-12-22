@@ -16,6 +16,7 @@ Permainan kartu Koa (ceki) 2 lawan 2 di browser. Bisa main lawan 3 bot, atau onl
 | `public/hub.js` | Pengatur meja online, berjalan di browser pembuat meja. |
 | `public/link.js` | Sambungan antar pemain: jalur langsung, jalur perantara terenkripsi, dan sambung ulang otomatis. |
 | `public/lib/` | Pustaka PeerJS dan MQTT.js (lisensi MIT). |
+| `public/sfx/` | Suara kartu (Kenney "Casino Audio", CC0). Ganti filenya untuk mengganti suara. |
 | `public/cards/` | Gambar 30 jenis kartu ceki (pindaian domain publik dari Wikimedia Commons). |
 | `.github/workflows/pages.yml` | Memasang folder `public/` ke GitHub Pages secara otomatis. |
 | `server.js` | Server kecil untuk mencoba di komputer sendiri (`npm start`, lalu buka `http://localhost:3000`). |
@@ -49,7 +50,8 @@ Yang perlu diingat:
 - 180 kartu (3 lakon), tiap pemain memegang 11 kartu. Cabut 1 atau ambil buangan pemain di kiri, lalu buang 1.
 - **Koa:** 1 mata (3 kartu sama persis) + 2 kaki (3 kartu berbingkai sama) + 2 kartu koa (sama persis, bukan Hiu). Menang dari kartu cabutan siapa pun yang sama dengan kartu koa.
 - **Hiu** tidak boleh jadi kaki atau kartu koa. Buangan Hiu hanya boleh diambil kalau langsung jadi mata.
-- **Kabek:** buangan yang diambil pemain kanan tidak boleh dibuang lagi sampai kabeknya lepas.
+- **Kartu geser:** buangan yang diambil ditampilkan di panel pengambilnya. Paling banyak 5 per ronde.
+- **Giliran:** pemenang ronde jalan terakhir di ronde berikutnya.
 - **Batu:** pemain yang sudah menang 2 ronde tidak boleh memakai Hiu sebagai mata.
 - Tim pertama yang mencapai 3 poin memenangkan permainan.
 

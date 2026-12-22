@@ -48,6 +48,7 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 .me.on{border-color:var(--gold)}
 .hand{display:flex;justify-content:center;align-items:flex-end;gap:8px;padding:22px 0 8px;flex-wrap:wrap}
 .me .hand{gap:12px 3px;padding-bottom:12px}
+.me .hand .card{width:min(var(--cw),calc((100% - 36px)/12))}
 .me .hand .card{touch-action:none;user-select:none;-webkit-user-select:none}
 .card.inm::after{content:'';position:absolute;left:0;right:0;bottom:-9px;height:3px;border-radius:2px;background:var(--gold)}
 .card.drag{z-index:5;transition:none;pointer-events:none;filter:drop-shadow(0 10px 10px #000a)}
@@ -64,6 +65,15 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 .warn{color:#b3261e;font-weight:600}
 .mini-btn{font:inherit;font-size:13px;font-weight:700;min-height:32px;padding:0 10px;border-radius:999px;border:0;background:var(--gold);color:var(--felt2);cursor:pointer}
 .tagr.away{background:#b3261e;color:#fff;margin-left:4px}
+.taken{margin-top:6px;padding:5px 6px;border-radius:8px;background:#f0b94a26;border:1px solid #f0b94a88;font-size:12px}
+.taken>span{font-weight:700;color:var(--gold)}
+.taken>div{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:3px}
+.taken figure{margin:0;display:flex;align-items:center;gap:4px;line-height:1.15}
+.taken .card{width:var(--mw);cursor:default;flex:none}
+.dropzone .card,.dropzone .slot{outline:3px dashed var(--gold);outline-offset:4px;border-radius:6px}
+.dropzone.hot .card,.dropzone.hot .slot{outline-style:solid;background:#f0b94a44}
+.dropzone span{font-weight:700;color:var(--gold)}
+.card.toss{filter:drop-shadow(0 0 10px var(--gold))}
 .koab.batu{background:#fbecd0;color:#2a1010}
 .koab{display:inline-block;font:15px 'Lilita One',sans-serif;background:var(--gold);color:var(--felt2);padding:1px 8px;border-radius:6px;margin-left:4px}
 .score{font-weight:700;font-size:15px;background:#00000040;padding:6px 12px;border-radius:999px}
@@ -96,7 +106,7 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 .oh+.hand .card{width:clamp(18px,5vw,30px)}
 .gl{font-size:12px;font-weight:600;color:#6e1626;margin:0 0 2px}
 @media(min-width:760px){.pile{max-height:140px}}
-@media(max-width:600px){header h1{font-size:34px}header p{font-size:13px}.pl{padding:6px}.pl .who{flex-direction:column;align-items:flex-start;gap:4px}.pl .av{width:30px;height:30px}.who b{font-size:14px}.hand{gap:5px}.me{padding:8px}.stack .card,.slot{width:calc(var(--cw)*1.25)}}
+@media(max-width:600px){header h1{font-size:34px}header{padding:6px 10px;gap:6px}header p{display:none}header h1{flex:1}.score{order:-1;flex:1 1 100%;text-align:center;font-size:14px;padding:4px 10px}header .btn{min-height:44px;padding:0 12px;font-size:14px}.mid{padding:6px 0;gap:8px 24px}.pl{padding:6px}.pl .who{flex-direction:column;align-items:flex-start;gap:4px}.pl .av{width:30px;height:30px}.who b{font-size:14px}.hand{gap:5px}.me{padding:8px}.stack .card,.slot{width:calc(var(--cw)*1.25)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -114,9 +124,9 @@ main{background:radial-gradient(ellipse at 50% 40%,#8a2033,var(--felt) 45%,var(-
 
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/mqtt.min.js"></script>
-<script src="core.js"></script>
-<script src="hub.js"></script>
-<script src="link.js"></script>
+<script src="core.js?v=3"></script>
+<script src="hub.js?v=3"></script>
+<script src="link.js?v=3"></script>
 <script>
 {
 const {frame,hiu,FK,code,counts,team,MAXTAKE}=KoaCore;
@@ -153,7 +163,7 @@ const K=KoaCore.createGame({
   later:(f,ms)=>{const t=tok;setTimeout(()=>{if(t===tok)f()},ms*(window.__speed??1))},
   onChange:s=>{if(!NET){S=s;render()}}
 });
-const batu=p=>K.batu(p),kabek=p=>K.kabek(p),whyBlocked=(p,k)=>K.whyBlocked(p,k),canDiscard=(p,k)=>K.canDiscard(p,k);
+const batu=p=>K.batu(p),whyBlocked=(p,k)=>K.whyBlocked(p,k),canDiscard=(p,k)=>K.canDiscard(p,k);
 const hiuTakeOK=p=>K.hiuTakeOK(p),canTakeNow=p=>K.canTakeNow(p),shape=p=>K.shape(p);
 const BOTN=['Pak Datuk','Bang Jun','Uni Sari','Mak Itam'];
 let ME=0;          // kursi pemain di layar ini
@@ -162,7 +172,7 @@ let LH=[];         // urutan kartu di tangan, khusus layar ini
 const L={sel:null,view:'menu',note:null,fx:0,round:-1,me:-1,muted:false,spec:false,roomState:'wait'};
 try{L.muted=localStorage.getItem('koa-muted')==='1'}catch(e){}
 const engine=()=>!NET;
-const PLAY={paper:()=>sfx.paper(),shuffle:()=>sfx.shuffle(),knock3:()=>sfx.knock(3),knock2:()=>sfx.knock(2)};
+const PLAY={paper:()=>sfx.paper(),drop:()=>sfx.drop(),shuffle:()=>sfx.shuffle(),knock3:()=>sfx.knock(3),knock2:()=>sfx.knock(2)};
 
 /* ---------- efek suara (dibuat langsung dengan Web Audio) ---------- */
 const sfx=(()=>{
@@ -170,9 +180,16 @@ const sfx=(()=>{
   const ctx=()=>{
     if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();
       noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}catch(e){return null}}
-    if(ac.state==='suspended')ac.resume().catch(()=>{});
+    decode();
+    if(ac.state!=='running')ac.resume().catch(()=>{});
     return ac;
   };
+  // rekaman kartu asli (Kenney "Casino Audio", CC0); kalau gagal dimuat, pakai suara buatan
+  const files={ambil:'sfx/ambil.mp3',buang:'sfx/buang.mp3',kocok:'sfx/kocok.mp3'},raw={},buf={};
+  for(const k in files)fetch(files[k]).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>{raw[k]=b;if(ac)decode()}).catch(()=>{});
+  function decode(){for(const k in raw){const b=raw[k];delete raw[k];ac.decodeAudioData(b,d=>{buf[k]=d},()=>{})}}
+  function rec(k,vol){if(!buf[k])return false;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buf[k];s.playbackRate.value=.95+Math.random()*.1;g.gain.value=vol;s.connect(g).connect(ac.destination);s.start();return true}
+  for(const t of ['pointerup','click'])addEventListener(t,()=>ctx(),true); // iPhone baru mengizinkan suara saat jari diangkat
   addEventListener('pointerdown',ctx,true);addEventListener('keydown',ctx,true);
   const ok=()=>!L.muted&&ac&&ac.state==='running';
   // desir kertas: semburan desis tersaring yang naik nadanya
@@ -184,8 +201,9 @@ const sfx=(()=>{
     s.connect(f).connect(g).connect(ac.destination);s.start(t,Math.random()*.6,len+.05);
   }
   return {
-    paper(){if(!ok())return;const t=ac.currentTime;rustle(t,.16,.32,1800,5200);rustle(t+.05,.12,.18,3500,7000)},
-    shuffle(){if(!ok())return;const t=ac.currentTime;for(let i=0;i<6;i++)rustle(t+i*.07,.09,.15,2500,6000)},
+    paper(){if(!ok()||rec('ambil',.9))return;const t=ac.currentTime;rustle(t,.16,.32,1800,5200);rustle(t+.05,.12,.18,3500,7000)},
+    drop(){if(ok()&&!rec('buang',.9))rustle(ac.currentTime,.1,.25,1500,4000)},
+    shuffle(){if(!ok()||rec('kocok',.8))return;const t=ac.currentTime;for(let i=0;i<6;i++)rustle(t+i*.07,.09,.15,2500,6000)},
     // ketok meja: dentum rendah kayu + klik pendek
     knock(n=3){if(!ok())return;const t0=ac.currentTime;
       for(let i=0;i<n;i++){const t=t0+i*.17;
@@ -220,7 +238,6 @@ function msgText(){
   if(e.t==='disc'){
     let m=`${nm(e.p)} membuang ${cname(e.k)}.`;
     if(e.koa)m+=e.p===ME&&!L.spec?' Kamu Koa! Sekarang kamu bisa melihat cabutan pemain lain.':` ${nm(e.p)} Koa!`;
-    for(const r of e.rel||[])m+=r.t==='one'?` Kabek ${cname(r.k)} milik ${own(r.l)} lepas.`:r.t==='all'?` Semua kabek ${own(r.l)} lepas.`:` Kabek ${own(r.l)} lepas karena Koa.`;
     return m;
   }
   if(e.t==='win')return `${nm(e.q)} menang!`;
@@ -253,10 +270,12 @@ function render(){
   $('score').textContent=`Tim Kamu ${S.scores[T]} – ${S.scores[1-T]} Tim Lawan · sampai 3`;
   $('mute').textContent=L.muted?'Suara: mati':'Suara: nyala';
   $('mode').textContent=NET?'Meja '+NET.code:'Mode';
+  // kartu geser: kartu buangan yang diambil pemain, terlihat semua orang
+  const tk=p=>S.taken?.[p]?.length?`<div class="taken"><span>Kartu geser</span><div>${S.taken[p].map(k=>`<figure>${mini(k)}<figcaption>${cname(k)}</figcaption></figure>`).join('')}</div></div>`:'';
   const badges=p=>`${S.wait[p].length?`<span class="koab">${S.wait[p].length>1?'KOA MELAWANG':'KOA'}</span>`:''}${batu(p)?'<span class="koab batu">BATU</span>':''}`;
   const pl=p=>`<section class="pl ${S.turn===p&&S.phase!=='end'?'on':''}" style="grid-area:p${rel(p)}" aria-label="${nm(p)}">
-    <div class="who">${AV[p]}<div><b>${nm(p)}${badges(p)}</b><span class="tagr ${rel(p)===2?'mate':''}">${SEAT[rel(p)]}${NET&&S.ctrl[p]==='b'?' · bot':''}</span>${S.away?.[p]?`<span class="tagr away">terputus${NET&&(NET.host||!NET.hostOnline)&&!L.spec?` <button class="mini-btn" data-a="tobot" data-p="${p}">jadikan bot</button>`:''}</span>`:''}<small>menang ${S.pwins[p]} ronde · ${S.hands[p].length} kartu · ambil buangan ${S.takes[p]}/${MAXTAKE}${S.kabek[p].length?` · terkabek ${S.kabek[p].length}`:''}</small></div></div>
-    <div class="pile" title="Buangan ${nm(p)}">${[...S.disc[p]].reverse().map(mini).join('')}</div></section>`;
+    <div class="who">${AV[p]}<div><b>${nm(p)}${badges(p)}</b><span class="tagr ${rel(p)===2?'mate':''}">${SEAT[rel(p)]}${NET&&S.ctrl[p]==='b'?' · bot':''}</span>${S.away?.[p]?`<span class="tagr away">terputus${NET&&(NET.host||!NET.hostOnline)&&!L.spec?` <button class="mini-btn" data-a="tobot" data-p="${p}">jadikan bot</button>`:''}</span>`:''}<small>menang ${S.pwins[p]} ronde · ${S.hands[p].length} kartu · geser ${S.takes[p]}/${MAXTAKE}</small></div></div>
+    ${tk(p)}<div class="pile" title="Buangan ${nm(p)}">${[...S.disc[p]].reverse().map(mini).join('')}</div></section>`;
 
   // garis di bawah kartu: emas = mata, krem = kaki, hijau = kartu koa
   const mark=[];
@@ -266,7 +285,7 @@ function render(){
   const hand=L.spec?'<p class="hint">Kamu menonton meja ini.</p>':LH.map((k,i)=>{
     let cl='card';
     if(used[i])cl+=' in'+used[i];
-    if(kabek(ME).includes(k)||(S.noDisc&&S.noDisc.p===ME&&S.noDisc.k===k))cl+=' kab';
+    if(S.noDisc&&S.noDisc.p===ME&&S.noDisc.k===k)cl+=' kab';
     if(L.sel===i)cl+=' sel';
     if(my&&S.phase==='discard'&&i===LH.length-1&&k===S.drawn)cl+=' new';
     return `<button class="${cl}" data-a="card" data-i="${i}" title="${cname(k)}" aria-label="${cname(k)}, posisi ${i+1}">${FACE[k]}</button>`;
@@ -281,26 +300,25 @@ function render(){
     else if(S.last&&S.takes[ME]>=MAXTAKE)hint+=' Jatah ambil buanganmu ronde ini sudah habis.';
   }else if(my&&S.phase==='discard'){
     const blk=L.sel!=null&&whyBlocked(ME,LH[L.sel]);
-    acts=`<button class="btn" data-a="buang" ${L.sel==null||blk?'disabled':''}>${blk==='baru'?'Baru diambil, buang di giliran berikutnya':blk?'Terkabek, tidak bisa dibuang':'Buang'+(L.sel!=null?' '+cname(LH[L.sel]):'')}</button>`;
-    hint='Pilih satu kartu untuk dibuang. Ketuk kartu yang sama sekali lagi untuk langsung membuang.';
+    acts=`<button class="btn" data-a="buang" ${L.sel==null||blk?'disabled':''}>${blk?'Baru diambil, buang di giliran berikutnya':'Buang'+(L.sel!=null?' '+cname(LH[L.sel]):'')}</button>`;
+    hint='Buang satu kartu: geser kartunya ke atas lalu lepas, atau ketuk dua kali.';
   }else if(S.phase==='end')hint='Ronde selesai.';
   else hint=`Menunggu ${nm(S.turn)}…`;
-  if(!L.spec){acts+=`<button class="btn ghost" data-a="auto">Susun otomatis</button><button class="btn ghost" data-a="kind">Urut bingkai</button>`;hint+=' Geser kartu untuk menyusun sendiri.'}
+  if(!L.spec){acts+=`<button class="btn ghost" data-a="auto">Susun otomatis</button><button class="btn ghost" data-a="kind">Urut bingkai</button>`;hint+=' Geser ke samping untuk menyusun.'}
   const seeDraw=!L.spec&&S.pub&&S.pub.x>=0&&S.pub.p!==ME&&S.wait[ME].length&&S.phase!=='end';
 
   $('app').innerHTML=pl((ME+3)%4)+pl((ME+2)%4)+pl((ME+1)%4)+`
   <div class="mid">
     <div class="stack"><button class="card ${canDraw?'glow':''}" data-a="deck" aria-label="Tumpukan cabutan, ${deckLen()} kartu" ${canDraw?'':'tabindex="-1"'}>${BACK}</button><span>Cabutan · ${deckLen()}</span></div>
-    <div class="stack">${S.last?`<button class="card ${canTake?'glow':''}" data-a="take" title="${cname(S.last.card)}" aria-label="Buangan terakhir: ${cname(S.last.card)}">${FACE[S.last.card]}</button><span>Buangan ${nm(S.last.p)}</span>`:`<div class="slot"></div><span>Belum ada buangan</span>`}</div>
+    <div class="stack" id="dropslot">${S.last?`<button class="card ${canTake?'glow':''}" data-a="take" title="${cname(S.last.card)}" aria-label="Buangan terakhir: ${cname(S.last.card)}">${FACE[S.last.card]}</button><span>Buangan ${nm(S.last.p)}</span>`:`<div class="slot"></div><span>Belum ada buangan</span>`}</div>
     ${seeDraw?`<div class="stack"><span class="card" title="${cname(S.pub.x)}">${FACE[S.pub.x]}</span><span>Cabutan ${nm(S.pub.p)}</span></div>`:''}
     <p class="msg" aria-live="polite">${msgText()}</p>
   </div>
   <section class="me ${my?'on':''}" aria-label="Tanganmu">
     <div class="who">${AV[ME]}<div><b>${L.spec?'Penonton':'Kamu'}${L.spec?'':badges(ME)}</b><small>Tim Kamu (dengan ${nm((ME+2)%4)}) · kamu menang ${S.pwins[ME]} ronde · ronde ${S.round}</small></div></div>
-    <div class="pile" title="Buanganmu">${[...S.disc[ME]].reverse().map(mini).join('')}</div>
+    ${tk(ME)}<div class="pile" title="Buanganmu">${[...S.disc[ME]].reverse().map(mini).join('')}</div>
     <div class="hand">${hand}</div>
     ${!L.spec&&S.wait[ME].length?`<div class="waitbox">${S.wait[ME].length>1?'Kamu Koa melawang':'Kamu Koa'}. Menunggu cabutan: ${S.wait[ME].map(k=>mini(k)+' '+cname(k)).join(' · ')}</div>`:''}
-    ${!L.spec&&kabek(ME).length?`<div class="waitbox">Terkabek oleh ${nm(right)} (lepas kalau ${nm(right)} membuang jenis yang sama, ${nm(right)} Koa, atau kamu sendiri bisa Koa): ${kabek(ME).map(k=>mini(k)+' '+cname(k)).join(' · ')}</div>`:''}
     <div class="acts">${acts}</div>
     <p class="hint">${hint}</p>
   </section>`;
@@ -320,7 +338,8 @@ const RULES=`<h2>Aturan KOA</h2>
 <li><b>Melawang:</b> kalau sudah punya 1 mata dan 1 kaki, sisa 5 kartu boleh berbingkai sama dengan dua pasang isi kembar plus satu kartu lain, misalnya 2 Pacah Aluih, 2 Pacah Lapan dan 1 Pacah Manih. Kamu Koa melawang dan menunggu dua jenis kartu: cabutan Pacah Aluih atau Pacah Lapan sama-sama memenangkan.</li>
 <li><b>Buangan Hiu</b> hanya boleh diambil kalau langsung dijadikan mata, yaitu kamu sudah memegang 2 kartu Hiu yang sama persis dengan kartu itu. Pemain batu tidak boleh mengambil buangan Hiu.</li>
 <li><b>Kartu buangan yang diambil</b> tidak boleh langsung dibuang lagi di giliran yang sama. Kartu itu baru boleh dibuang setelah cabutan berikutnya.</li>
-<li><b>Kabek:</b> kalau buanganmu diambil pemain di kananmu, kamu terkabek: kamu tidak boleh membuang kartu jenis itu (bingkai dan isi sama) lagi. Kabek lepas kalau (1) pemain kanan itu membuang kartu yang ia ambil atau kartu sejenisnya, (2) pemain kanan itu Koa, atau (3) kamu sendiri bisa Koa: kamu boleh membuang kartu terkabek kalau buangan itu langsung membuatmu Koa, dan saat kamu Koa semua kabekmu lepas. Tiap pemain paling banyak mengambil 5 kartu buangan per ronde. Kartu yang terkabek atau baru diambil diberi garis merah.</li>
+<li><b>Kartu geser:</b> kartu buangan yang diambil seorang pemain ditampilkan di panelnya, jadi semua orang tahu. Tiap pemain paling banyak mengambil 5 kartu buangan per ronde.</li>
+<li><b>Giliran pertama:</b> pemenang ronde mendapat giliran cabut terakhir di ronde berikutnya. Yang jalan duluan adalah pemain di kanannya.</li>
 <li><b>Menang:</b> pemain Koa menang begitu ada kartu cabutan (cabutan sendiri atau cabutan tiga pemain lain) yang sama persis dengan dua kartu koa-nya. Kartu buangan tidak bisa dipakai untuk menang. Kalau kamu atau pasanganmu menang, timmu dapat 1 poin.</li>
 <li><b>Permainan:</b> tim pertama yang mengumpulkan 3 poin memenangkan permainan.</li>
 <li><b>Batu:</b> pemain yang sudah memenangkan 2 ronde sendiri jadi batu (pasangannya tidak ikut batu). Pemain batu tidak boleh memakai kartu Hiu sebagai mata. Kartu Hiu memang tidak pernah boleh jadi kartu koa.</li>
@@ -328,7 +347,7 @@ const RULES=`<h2>Aturan KOA</h2>
 <p>Garis di bawah kartumu: emas = mata, krem = kaki, hijau = kartu koa.</p>
 <h3>Nama kartu</h3>
 ${NAMELIST}
-<p>Gambar kartu: pindaian ceki dari Wikipedia bahasa Indonesia (Wikimedia Commons, domain publik). Kotak cap pembuat di kartu Hiu Babak diisi cap KOA. Nama kartu dari tulisan "Nama-nama Kartu Koa/Ceki/Kowah" di blog lapaugalak (2015).</p>
+<p>Gambar kartu: pindaian ceki dari Wikipedia bahasa Indonesia (Wikimedia Commons, domain publik). Kotak cap pembuat di kartu Hiu Babak diisi cap KOA. Suara kartu: Kenney "Casino Audio" (CC0). Nama kartu dari tulisan "Nama-nama Kartu Koa/Ceki/Kowah" di blog lapaugalak (2015).</p>
 <div class="row"><button class="btn" data-a="close">Tutup</button><button class="btn alt" data-a="reset">Ulang skor dari nol (lawan bot)</button></div>`;
 
 const groupRow=(gs,labels)=>`<div class="hand">${gs.map((g,i)=>`<div><p class="gl">${labels?labels[i]:''}</p><div class="grp ${g.length===3?'m':'p'}">${g.map(mini).join('')}</div></div>`).join('')}</div>`;
@@ -507,6 +526,7 @@ function lobbyHTML(){
 }
 
 /* ---------- input ---------- */
+const baruMsg=k=>`${cname(k)} baru kamu ambil dari buangan, buang di giliran berikutnya.`;
 function act(a,k){
   if(L.spec)return;
   L.note=null;
@@ -547,7 +567,7 @@ document.addEventListener('click',e=>{
     if(L.sel===i&&my&&S.phase==='discard'){
       const k=LH[i];
       if(canDiscard(ME,k)){L.sel=null;LH.splice(i,1);return act('buang',k)}
-      L.note=whyBlocked(ME,k)==='baru'?`${cname(k)} baru kamu ambil dari buangan, buang di giliran berikutnya.`:`${cname(k)} terkabek oleh ${nm((ME+1)%4)}, belum bisa dibuang.`;return render()}
+      L.note=baruMsg(k);return render()}
     L.sel=L.sel===i?null:i;return render()}
   if(a==='reset'){if(NET)return;tok++;L.view=null;return K.newMatch()}
   if(a==='next'&&S.phase==='end'){if(NET)return wsSend({t:'next'});return K.newRound()}
@@ -576,9 +596,16 @@ addEventListener('pointermove',e=>{
   if(!drag.on){
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
     drag.on=true;c.classList.add('drag');
+    // giliran membuang: tunjukkan tempat melepas kartu
+    drag.can=!L.spec&&!L.view&&S.turn===ME&&S.phase==='discard';
+    drag.top=hand.getBoundingClientRect().top;
+    if(drag.can){const z=$('dropslot');z.classList.add('dropzone');z.lastElementChild.textContent='Lepas untuk membuang'}
   }
   e.preventDefault();
-  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.me .hand .card');
+  // kartu ditarik ke atas, keluar dari tangan
+  drag.toss=drag.can&&e.clientY<drag.top-6;
+  c.classList.toggle('toss',drag.toss);$('dropslot').classList.toggle('hot',drag.toss);
+  const t=drag.toss?null:document.elementFromPoint(e.clientX,e.clientY)?.closest('.me .hand .card');
   if(t&&t!==c){
     const r=t.getBoundingClientRect(),x0=c.offsetLeft,y0=c.offsetTop;
     hand.insertBefore(c,e.clientX<r.left+r.width/2?t:t.nextSibling);
@@ -594,7 +621,14 @@ function drop(e){
   LH=order.map(i=>LH[i]);
   if(L.sel!=null)L.sel=order.indexOf(L.sel);
   justDragged=true;setTimeout(()=>justDragged=false,60);
-  pend=false;render();
+  pend=false;
+  // dilepas di luar tangan saat giliran membuang: buang kartu itu
+  if(d.toss&&e.type==='pointerup'&&S.turn===ME&&S.phase==='discard'){
+    const i=order.indexOf(+d.c.dataset.i),k=LH[i];
+    if(canDiscard(ME,k)){L.sel=null;LH.splice(i,1);return act('buang',k)}
+    L.note=baruMsg(k);
+  }
+  render();
 }
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 
